@@ -123,18 +123,48 @@ final class DirectionTests: XCTestCase {
         }
     }
 
-    /// The exact wording for the turns people most often get backwards.
-    func testSentencesReadTheWayYouTurn() {
-        XCTAssertEqual(Move(.R, 1).instruction.sentence, "RIGHT side UP")
-        XCTAssertEqual(Move(.R, 3).instruction.sentence, "RIGHT side DOWN")
-        XCTAssertEqual(Move(.L, 1).instruction.sentence, "LEFT side DOWN")
-        XCTAssertEqual(Move(.L, 3).instruction.sentence, "LEFT side UP")
-        XCTAssertEqual(Move(.U, 1).instruction.sentence, "TOP layer LEFT")
-        XCTAssertEqual(Move(.D, 1).instruction.sentence, "BOTTOM layer RIGHT")
-        XCTAssertEqual(Move(.F, 1).instruction.sentence, "FRONT face clockwise")
-        XCTAssertEqual(Move(.F, 3).instruction.sentence, "FRONT face counter-clockwise")
-        XCTAssertEqual(Move(.B, 1).instruction.sentence, "BACK layer LEFT")
+    /// Standard notation, word for word: a letter alone is clockwise, a prime is
+    /// counterclockwise, looking straight at that side. For every face, not just the front.
+    func testSentencesFollowTheNotation() {
+        for face in Face.allCases {
+            let name = face.spokenName
+            let cw = Move(face, 1).instruction
+            let ccw = Move(face, 3).instruction
+            XCTAssertEqual(cw.sentence, "\(name) \(cw.partName) clockwise", face.letter)
+            XCTAssertEqual(ccw.sentence, "\(name) \(ccw.partName) counterclockwise", "\(face.letter)'")
+            XCTAssertEqual(cw.symbol, "\u{21BB}", face.letter)
+            XCTAssertEqual(ccw.symbol, "\u{21BA}", "\(face.letter)'")
+            XCTAssertFalse(cw.sentence.contains("counter"), face.letter)
+            XCTAssertTrue(cw.detail.hasPrefix("Clockwise looking straight at the \(name.lowercased())"),
+                          cw.detail)
+            XCTAssertTrue(ccw.detail.hasPrefix("Counterclockwise looking straight at the \(name.lowercased())"),
+                          ccw.detail)
+        }
+        XCTAssertEqual(Move(.R, 1).instruction.sentence, "RIGHT side clockwise")
+        XCTAssertEqual(Move(.R, 3).instruction.sentence, "RIGHT side counterclockwise")
+        XCTAssertEqual(Move(.U, 3).instruction.sentence, "TOP layer counterclockwise")
+        XCTAssertEqual(Move(.F, 3).instruction.sentence, "FRONT face counterclockwise")
         XCTAssertEqual(Move(.U, 2).instruction.sentence, "TOP layer twice (180\u{00B0})")
+    }
+
+    /// Clockwise is defined looking at the face, and the sentence says clockwise - so the
+    /// thing that actually turns has to turn clockwise seen from outside that face. Rotates
+    /// a sticker off-centre on the face the way the animation does and checks the sense of
+    /// the turn with a cross product against the outward normal.
+    func testClockwiseMeansClockwiseLookingAtTheFace() {
+        for move in Move.all where !move.isHalfTurn {
+            let n = move.face.outwardNormal
+            let r = move.probeOffset
+            let v = move.probeVelocity
+            // (r x v) . n is negative for clockwise seen from outside, positive for counter.
+            let cross = (r.y * v.z - r.z * v.y, r.z * v.x - r.x * v.z, r.x * v.y - r.y * v.x)
+            let sense = cross.0 * Double(n.x) + cross.1 * Double(n.y) + cross.2 * Double(n.z)
+            if move.instruction.rotation == "clockwise" {
+                XCTAssertLessThan(sense, 0, "\(move.notation) says clockwise but turns counterclockwise")
+            } else {
+                XCTAssertGreaterThan(sense, 0, "\(move.notation) says counterclockwise but turns clockwise")
+            }
+        }
     }
 
     /// The detail line has to agree with the headline's direction, never contradict it.

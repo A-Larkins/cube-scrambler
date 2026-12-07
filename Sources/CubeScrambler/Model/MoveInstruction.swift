@@ -2,10 +2,12 @@ import Foundation
 
 /// Plain-English description of a single turn.
 ///
-/// The whole point of this app is that "L'" on its own does not tell you which way to
-/// turn, so every instruction is stated the way you see it, holding the cube in front of
-/// you: "turn the right side UP", not "clockwise from the point of view of the face",
-/// which is the ambiguity that makes the notation hard to read.
+/// Standard notation: a letter alone is a clockwise quarter turn of that side, a prime (')
+/// is counterclockwise, and a 2 is a half turn - clockwise and counterclockwise always as
+/// you see them looking straight at the side being turned. Every instruction leads with
+/// exactly that, so the words match the notation the way any cuber reads it. Underneath,
+/// a second line says where the stickers you can see from the front actually go, because
+/// "clockwise" for the back or the bottom is hard to picture while facing the front.
 ///
 /// The direction is not hand-written per move. It is computed from the same rotation axis
 /// and sign that drives the 3D animation (`Move.rotationAxis` / `Move.signedAngle`), so
@@ -31,58 +33,59 @@ struct MoveInstruction {
         }
     }
 
-    /// An arrow for the direction, or a double arrow for a half turn.
-    var symbol: String {
-        if move.face == .F {
-            switch move.amount {
-            case 1: return "\u{21BB}"
-            case 3: return "\u{21BA}"
-            default: return "\u{27F2}"
-            }
-        }
-        switch direction {
-        case "UP": return "\u{2191}"
-        case "DOWN": return "\u{2193}"
-        case "LEFT": return "\u{2190}"
-        case "RIGHT": return "\u{2192}"
-        default: return move.face == .R || move.face == .L ? "\u{2195}" : "\u{2194}"
+    /// "clockwise" for a plain move, "counterclockwise" for a prime, nil for a half turn.
+    /// Always as seen looking straight at the side being turned.
+    var rotation: String? {
+        switch move.amount {
+        case 1: return "clockwise"
+        case 3: return "counterclockwise"
+        default: return nil
         }
     }
 
-    /// The short imperative, e.g. "RIGHT side UP" or "FRONT face clockwise".
+    /// A circular arrow for the rotation: clockwise, counterclockwise, or both ways round
+    /// for a half turn.
+    var symbol: String {
+        switch move.amount {
+        case 1: return "\u{21BB}"
+        case 3: return "\u{21BA}"
+        default: return "\u{27F2}"
+        }
+    }
+
+    /// The short imperative, e.g. "RIGHT side clockwise" or "TOP layer counterclockwise".
     var sentence: String {
-        guard let direction else {
+        guard let rotation else {
             return "\(faceName) \(partName) twice (180\u{00B0})"
         }
-        if move.face == .F {
-            return "\(faceName) face \(move.amount == 1 ? "clockwise" : "counter-clockwise")"
-        }
-        return "\(faceName) \(partName) \(direction)"
+        return "\(faceName) \(partName) \(rotation)"
     }
 
-    /// A second line saying what that looks like from where you are.
+    /// A second line: whose clockwise, and what that looks like from where you are.
     var detail: String {
-        guard let direction else {
+        guard let direction, let rotation else {
             return "Two quarter turns. Either direction works \u{2014} it ends up the same."
         }
+        let looking = "\(rotation.prefix(1).uppercased())\(rotation.dropFirst()) "
+            + "looking straight at the \(faceName.lowercased()) side"
+        let motion: String
         switch (move.face, direction) {
         case (.R, "UP"), (.L, "UP"):
-            return "The front of that side rolls up and over the top, away from you."
+            motion = "the front of that side rolls up and over the top, away from you."
         case (.R, "DOWN"), (.L, "DOWN"):
-            return "The front of that side rolls down and underneath, toward the bottom."
+            motion = "the front of that side rolls down and underneath, toward the bottom."
         case (.U, _):
-            return "The top row facing you slides to the \(direction.lowercased())."
+            motion = "the top row facing you slides to the \(direction.lowercased())."
         case (.D, _):
-            return "The bottom row facing you slides to the \(direction.lowercased())."
+            motion = "the bottom row facing you slides to the \(direction.lowercased())."
         case (.F, _):
-            return "Like a steering wheel turning \(direction.lowercased()) \u{2014} "
-                + "the top edge moves \(direction.lowercased())."
+            motion = "the top edge moves \(direction.lowercased())."
         case (.B, _):
-            return "The layer at the very back. Looking from the front, "
-                + "its top edge slides to the \(direction.lowercased())."
+            motion = "seen from the front, its top edge slides to YOUR \(direction.lowercased())."
         default:
-            return "The \(sliceName) moves \(direction.lowercased())."
+            motion = "the \(sliceName) moves \(direction.lowercased())."
         }
+        return looking + ": " + motion
     }
 }
 
