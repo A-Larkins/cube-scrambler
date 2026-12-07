@@ -13,10 +13,12 @@ Every turn is shown four ways at once, and all four are generated from the same 
 so they cannot contradict each other:
 
 **A sentence, not a symbol.** `L'` on its own is the problem, so the notation is never
-shown alone. It is always paired with something like *"LEFT side UP - the front of that
-side rolls up and over the top, away from you"*, plus the colour of the centre you're
-looking for. Every direction is stated the way you see it holding the cube in front of
-you, rather than "clockwise", which is only meaningful once you've decided whose clockwise.
+shown alone. Every instruction follows standard notation word for word - a letter alone is
+**clockwise**, a prime (`'`) is **counterclockwise**, a `2` is a half turn, always as you see
+it looking straight at the side being turned - so `L'` reads *"LEFT side counterclockwise"*.
+Underneath, a second line says what that looks like from where you stand: *"Counterclockwise
+looking straight at the left side: the front of that side rolls up and over the top, away
+from you"*, plus the colour of the centre you're looking for.
 
 **Your hold.** Pick how you hold the cube before you start - blue facing you with white
 on the bottom (the default), or the WCA's green front, white up - and the colours on

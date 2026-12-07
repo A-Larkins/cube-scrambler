@@ -81,15 +81,22 @@ struct ContentView: View {
            move.face == .B || move.face == .D {
             let color = store.hold.color(of: move.face).name
             let front = store.hold.color(of: .F).name
-            // From behind, left and right swap on screen, so the arrow looks backwards
-            // compared with the words. Give the direction again in terms of your hands.
+            // Clockwise for the back or the bottom means as seen looking at that side, which
+            // is what the camera now shows - but it's backwards from where you're standing.
+            // Give the direction again in terms of your hands.
+            let rotation = move.instruction.rotation.map { "\($0) from behind, so " } ?? ""
             let backDirection = move.instruction.direction.map {
-                "its top edge moves to YOUR \($0.lowercased())"
+                "\(rotation)its top edge moves to YOUR \($0.lowercased())"
             } ?? "turn it twice"
+            let bottomDirection = move.instruction.direction.map {
+                ": \(move.instruction.rotation!) from below, so the front row slides to YOUR "
+                    + $0.lowercased()
+            } ?? " twice"
             Text(move.face == .B
-                 ? "Seen from behind, so the arrow looks reversed. Keep \(front) facing you: "
+                 ? "Seen from behind. Keep \(front) facing you: "
                     + "on the \(color) back layer, \(backDirection)."
-                 : "Seen from below. Keep \(front) facing you and turn the \(color) layer on the bottom.")
+                 : "Seen from below. Keep \(front) facing you and turn the \(color) bottom layer"
+                    + bottomDirection + ".")
                 .multilineTextAlignment(.center)
                 .font(.system(size: 13, weight: .medium, design: .rounded))
                 .padding(.horizontal, 12)
