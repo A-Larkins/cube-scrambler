@@ -65,6 +65,7 @@ struct CubeSceneView: NSViewRepresentable {
         guard !session.isAnimating else { return }
         let holdChanged = coordinator.lastHold != store.hold
         controller.hold = store.hold
+        controller.speed = store.speed
         coordinator.lastHold = store.hold
         let facelets = session.facelets
         if force || holdChanged || coordinator.lastFacelets != facelets {

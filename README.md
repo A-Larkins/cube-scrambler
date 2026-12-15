@@ -50,7 +50,8 @@ the one either side, and takes a number you type.
 
 **One turn at a time.** A new scramble sits solved and does nothing until you press. `->`
 plays one turn, `<-` takes it back. It's meant to be followed with a cube in your hands,
-not watched.
+not watched. The **speed slider** next to the play controls sets how fast turns
+animate, from a quarter of normal speed to double, and remembers your choice.
 
 ## Scrambles
 

@@ -24,6 +24,10 @@ final class Store: ObservableObject {
     @Published var history: [ScrambleRecord] = []
     @Published var puzzle: PuzzleKind = .three { didSet { saveSettings() } }
     @Published var hold: Hold = .standard { didSet { saveSettings() } }
+    /// How fast turns animate, as a multiple of the normal pace. 0.5 takes twice as long.
+    @Published var speed: Double = 1 { didSet { saveSettings() } }
+
+    static let speedRange: ClosedRange<Double> = 0.25...2
 
     static let historyLimit = 50
 
@@ -88,10 +92,13 @@ final class Store: ObservableObject {
         else { return }
         if let value = (raw["puzzle"] as? String).flatMap(PuzzleKind.init(rawValue:)) { puzzle = value }
         if let value = (raw["hold"] as? String).flatMap(Hold.init(rawValue:)) { hold = value }
+        if let value = raw["speed"] as? Double {
+            speed = min(Store.speedRange.upperBound, max(Store.speedRange.lowerBound, value))
+        }
     }
 
     private func saveSettings() {
-        write(["puzzle": puzzle.rawValue, "hold": hold.rawValue],
+        write(["puzzle": puzzle.rawValue, "hold": hold.rawValue, "speed": speed],
               to: settingsURL)
     }
 

@@ -151,8 +151,40 @@ struct ContentView: View {
             Button { session.jumpToEnd() } label: { Image(systemName: "forward.end.fill") }
                 .disabled(session.isComplete || session.scramble.isEmpty)
                 .help("Skip to the scrambled state (End)")
+
+            speedControl
+                .padding(.leading, 18)
         }
         .controlSize(.large)
+    }
+
+    /// How fast turns animate, from a quarter of normal speed to double.
+    private var speedControl: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "tortoise.fill")
+                .foregroundStyle(.secondary)
+                .help("Slower")
+            Slider(value: $store.speed, in: Store.speedRange, step: 0.25)
+                .frame(width: 130)
+                .controlSize(.small)
+                .help("Animation speed")
+            Image(systemName: "hare.fill")
+                .foregroundStyle(.secondary)
+                .help("Faster")
+            Text(ContentView.speedLabel(store.speed))
+                .font(.system(size: 12, weight: .medium, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+                .frame(width: 40, alignment: .leading)
+        }
+    }
+
+    /// "0.5\u{00D7}", "1\u{00D7}", "1.25\u{00D7}".
+    static func speedLabel(_ speed: Double) -> String {
+        var text = String(format: "%.2f", speed)
+        while text.hasSuffix("0") { text.removeLast() }
+        if text.hasSuffix(".") { text.removeLast() }
+        return text + "\u{00D7}"
     }
 
     // MARK: - Right: notation, net, history
