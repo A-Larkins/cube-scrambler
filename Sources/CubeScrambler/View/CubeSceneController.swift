@@ -28,6 +28,9 @@ final class CubeSceneController {
     private var size = 3
     /// Which colour each face is painted. Set before `update(facelets:)`.
     var hold: Hold = .standard
+    /// Playback speed: 1 is the pace in `Defaults`, 0.5 half as fast. Scales the turn and
+    /// the pause before it, not the camera.
+    var speed: Double = 1
 
     private let spacing: CGFloat = 1.03
     private var azimuth: Double = Defaults.azimuth      // continuous, so swings take the short way
@@ -219,7 +222,7 @@ final class CubeSceneController {
         highlight(layer: move.face, on: true)
         showArrow(for: effective)
 
-        let lead = (swung ? Defaults.swingDuration : 0) + Defaults.arrowHold
+        let lead = (swung ? Defaults.swingDuration : 0) + Defaults.arrowHold / speed
         DispatchQueue.main.asyncAfter(deadline: .now() + lead) { [weak self] in
             self?.runTurn(move: move, effective: effective, resulting: facelets,
                           completion: completion)
@@ -258,7 +261,7 @@ final class CubeSceneController {
         let axis = effective.rotationAxis
         // signedAngle takes the short way round, so a prime turns one quarter the way the
         // arrow points rather than three quarters the other way to the same place.
-        let duration = effective.isHalfTurn ? Defaults.halfTurnDuration : Defaults.turnDuration
+        let duration = (effective.isHalfTurn ? Defaults.halfTurnDuration : Defaults.turnDuration) / speed
         let rotation = SCNAction.rotate(by: CGFloat(effective.signedAngle),
                                         around: SCNVector3(axis.x, axis.y, axis.z),
                                         duration: duration)

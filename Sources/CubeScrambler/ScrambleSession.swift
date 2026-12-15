@@ -172,7 +172,7 @@ final class ScrambleSession: ObservableObject {
     }
 
     /// A beat between turns while auto-playing, so the finished position is readable
-    /// before the next arrow appears.
+    /// before the next arrow appears. At normal speed; the speed setting scales it.
     static let autoPlayPause: TimeInterval = 0.6
 
     /// Called by the scene when a turn has finished animating.
@@ -182,7 +182,7 @@ final class ScrambleSession: ObservableObject {
         guard isAutoPlaying else { return }
         guard canStepForward else { isAutoPlaying = false; return }
         Task {
-            try? await Task.sleep(for: .seconds(ScrambleSession.autoPlayPause))
+            try? await Task.sleep(for: .seconds(ScrambleSession.autoPlayPause / store.speed))
             guard isAutoPlaying, canStepForward else { return }
             stepForward()
         }
