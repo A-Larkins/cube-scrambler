@@ -77,7 +77,7 @@ struct CubeSceneView: NSViewRepresentable {
         if force || previous == nil || previous!.move != upcoming
             || previous!.position != session.position || previous!.scramble != session.scramble {
             coordinator.lastPreview = (upcoming, session.position, session.scramble)
-            controller.showPreview(of: upcoming, swingCamera: !store.lockOrientation)
+            controller.showPreview(of: upcoming)
         }
     }
 
@@ -89,11 +89,9 @@ struct CubeSceneView: NSViewRepresentable {
             coordinator.lastFacelets = resulting
             controller.perform(move: move,
                                forward: forward,
-                               resulting: resulting,
-                               swingCamera: !store.lockOrientation) {
+                               resulting: resulting) {
                 session.animationFinished(forward: forward)
             }
         }
-        session.resetCamera = { [weak controller] in controller?.resetCamera() }
     }
 }

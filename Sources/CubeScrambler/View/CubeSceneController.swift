@@ -34,15 +34,19 @@ final class CubeSceneController {
     private var pitch: Double = Defaults.elevation
 
     enum Defaults {
+        /// The one place the camera stands: in front of the cube and a little up and to
+        /// the right, so the front, top and right faces all show. The front face is always
+        /// the one facing you, exactly like the cube in your hands.
         static let azimuth: Double = 30
-        static let elevation: Double = 20
+        static let elevation: Double = 25
         /// How long a quarter turn takes. A half turn covers twice the angle, so it gets
-        /// longer than this - but not twice as long, which reads as a stall.
-        static let turnDuration: TimeInterval = 0.62
-        static let halfTurnDuration: TimeInterval = 0.88
-        static let swingDuration: TimeInterval = 0.38
+        /// longer than this - but not twice as long, which reads as a stall. Slow enough
+        /// to copy with a cube in your hands while it plays.
+        static let turnDuration: TimeInterval = 0.85
+        static let halfTurnDuration: TimeInterval = 1.2
+        static let swingDuration: TimeInterval = 0.4
         /// How long the arrow sits still before the turn starts.
-        static let arrowHold: TimeInterval = 0.28
+        static let arrowHold: TimeInterval = 0.45
         /// How dark the still layers go while a turn is only being shown, not made.
         /// Lighter than during the turn, so the rest of the cube stays readable.
         static let previewDim: CGFloat = 0.55
@@ -143,38 +147,40 @@ final class CubeSceneController {
 
     // MARK: - Camera
 
-    /// Where to stand to see a given face turn. Each viewpoint is off-axis on purpose:
-    /// dead-on loses the depth cues that tell you which way a face is rotating.
-    static func viewpoint(for face: Face) -> (azimuth: Double, elevation: Double) {
-        switch face {
-        case .F: return (30, 20)
-        case .R: return (62, 18)
-        case .U: return (30, 56)
-        case .L: return (-62, 18)
-        case .D: return (30, -56)
-        case .B: return (150, 18)
-        }
+    /// Which way the camera looks from, as a unit vector from the cube towards it.
+    static func viewDirection(azimuth: Double, elevation: Double) -> SIMD3<Double> {
+        let az = azimuth * .pi / 180, el = elevation * .pi / 180
+        return SIMD3(cos(el) * sin(az), sin(el), cos(el) * cos(az))
     }
 
-    func swingCamera(to face: Face, animated: Bool = true) {
-        let target = CubeSceneController.viewpoint(for: face)
-        // Keep the azimuth continuous and take whichever way round is shorter, so the
-        // cube never spins the long way to get somewhere close by.
-        var delta = target.azimuth - azimuth.truncatingRemainder(dividingBy: 360)
-        while delta > 180 { delta -= 360 }
-        while delta < -180 { delta += 360 }
-        azimuth += delta
-        pitch = target.elevation
-        applyCamera(animated: animated)
+    /// How squarely a face points at the camera: 1 dead on, 0 edge on, negative hidden.
+    static func facing(_ face: Face, azimuth: Double, elevation: Double) -> Double {
+        let n = face.outwardNormal
+        let v = viewDirection(azimuth: azimuth, elevation: elevation)
+        return Double(n.x) * v.x + Double(n.y) * v.y + Double(n.z) * v.z
     }
 
-    func resetCamera(animated: Bool = true) {
+    /// A face this far round towards the camera is open enough to draw an arrow on.
+    static let readableFacing = 0.25
+
+    /// Puts the camera back in front of the cube, the way you are holding it, if a drag
+    /// has moved it. Returns whether it had to move.
+    ///
+    /// The camera never goes anywhere else on its own. It used to swing round to whichever
+    /// face was turning - behind the cube for the back, underneath for the bottom - which
+    /// put green where blue should be. B2 then looked exactly like turning the front, and
+    /// nobody holding a cube blue-forward could follow it.
+    @discardableResult
+    func resetCamera(animated: Bool = true) -> Bool {
         var delta = Defaults.azimuth - azimuth.truncatingRemainder(dividingBy: 360)
         while delta > 180 { delta -= 360 }
         while delta < -180 { delta += 360 }
+        let moved = abs(delta) > 0.01 || abs(pitch - Defaults.elevation) > 0.01
+        guard moved else { return false }
         azimuth += delta
         pitch = Defaults.elevation
         applyCamera(animated: animated)
+        return true
     }
 
     /// Free look, from a drag in the view.
@@ -199,42 +205,41 @@ final class CubeSceneController {
 
     // MARK: - Turning
 
-    /// Runs one whole move: swing round to the face, show the arrow, hold for a beat so
-    /// you can read it, then turn. The pause matters - an arrow that appears and moves in
-    /// the same instant tells you nothing.
+    /// Runs one whole move: show the arrow, hold for a beat so you can read it, then turn.
+    /// The pause matters - an arrow that appears and moves in the same instant tells you
+    /// nothing.
     ///
     /// `forward` false runs the same turn backwards, for stepping back through a scramble.
     func perform(move: Move,
                  forward: Bool,
                  resulting facelets: Facelets,
-                 swingCamera swing: Bool,
                  completion: @escaping () -> Void) {
         let effective = forward ? move : move.inverse
+        let swung = resetCamera()
         highlight(layer: move.face, on: true)
         showArrow(for: effective)
-        if swing { swingCamera(to: move.face) }
 
-        let lead = (swing ? Defaults.swingDuration : 0) + Defaults.arrowHold
+        let lead = (swung ? Defaults.swingDuration : 0) + Defaults.arrowHold
         DispatchQueue.main.asyncAfter(deadline: .now() + lead) { [weak self] in
             self?.runTurn(move: move, effective: effective, resulting: facelets,
                           completion: completion)
         }
     }
 
-    /// Shows the turn that is coming up without making it: the arrow on its face, the
-    /// layer lit, and the camera round to where it can be seen. Nil clears all of that.
-    /// This is what a click on a move in the scramble lands on.
-    func showPreview(of move: Move?, swingCamera swing: Bool) {
+    /// Shows the turn that is coming up without making it: the arrow, the layer lit, and
+    /// the camera back in front if it was dragged away. Nil clears all of that. This is
+    /// what a click on a move in the scramble lands on.
+    func showPreview(of move: Move?) {
         cubies.forEach { cubie in
             cubie.node.geometry?.materials.forEach { $0.multiply.contents = NSColor.white }
         }
+        resetCamera()
         guard let move else {
             hideArrow()
             return
         }
         highlight(layer: move.face, on: true, dim: Defaults.previewDim)
         showArrow(for: move)
-        if swing { swingCamera(to: move.face) }
     }
 
     private func runTurn(move: Move,
@@ -299,10 +304,69 @@ final class CubeSceneController {
 
     // MARK: - The direction arrow
 
-    /// A curved arrow lying on the face that is about to turn, pointing the way it goes.
-    /// This is the cue that "L\u{2032}" alone cannot give you.
+    /// Where the arrow for a turn goes, seen from the front.
+    enum ArrowPlacement: Equatable {
+        /// A curved arrow on the turning face itself - it faces the camera.
+        case onFace
+        /// The turning face is round the back or underneath, so instead a straight arrow
+        /// runs along the edge of the layer on each of these faces you *can* see, showing
+        /// which way those stickers go.
+        case alongEdges([Face])
+    }
+
+    /// Faces that touch `face` along an edge, i.e. the ones the layer's side stickers sit on.
+    static func neighbours(of face: Face) -> [Face] {
+        let n = face.outwardNormal
+        return Face.allCases.filter {
+            let m = $0.outwardNormal
+            return n.x * m.x + n.y * m.y + n.z * m.z == 0
+        }
+    }
+
+    static func arrowPlacement(for move: Move,
+                               azimuth: Double = Defaults.azimuth,
+                               elevation: Double = Defaults.elevation) -> ArrowPlacement {
+        if facing(move.face, azimuth: azimuth, elevation: elevation) >= readableFacing {
+            return .onFace
+        }
+        let visible = neighbours(of: move.face)
+            .filter { facing($0, azimuth: azimuth, elevation: elevation) >= readableFacing }
+            .sorted { facing($0, azimuth: azimuth, elevation: elevation)
+                > facing($1, azimuth: azimuth, elevation: elevation) }
+        return .alongEdges(visible)
+    }
+
+    /// Which way the turning layer's stickers on `neighbour` travel, as a unit vector in
+    /// scene space. The angular velocity of the turn crossed with that face's normal -
+    /// the same rotation the animation uses, so the arrow and the motion agree.
+    static func edgeDirection(for move: Move, on neighbour: Face) -> SIMD3<Double> {
+        let n = move.face.outwardNormal
+        let a = neighbour.outwardNormal
+        let sign = move.signedAngle < 0 ? -1 : 1
+        let w = (x: n.x * sign, y: n.y * sign, z: n.z * sign)
+        return SIMD3(Double(w.y * a.z - w.z * a.y),
+                     Double(w.z * a.x - w.x * a.z),
+                     Double(w.x * a.y - w.y * a.x))
+    }
+
+    /// The arrow for a turn, pointing the way it goes. This is the cue that "L\u{2032}"
+    /// alone cannot give you. Always drawn for the front-on view, because that is the
+    /// only view there is.
     func showArrow(for move: Move) {
         hideArrow()
+        let container = SCNNode()
+        switch CubeSceneController.arrowPlacement(for: move) {
+        case .onFace:
+            container.addChildNode(faceArrow(for: move))
+        case .alongEdges(let faces):
+            for face in faces { container.addChildNode(edgeArrow(for: move, on: face)) }
+        }
+        cubeRoot.addChildNode(container)
+        arrowNode = container
+    }
+
+    /// A curved arrow lying on the face that is about to turn.
+    private func faceArrow(for move: Move) -> SCNNode {
         let half = Double(size) * Double(spacing) / 2
         let radius = half * 0.56
         let thickness = half * 0.18
@@ -320,14 +384,83 @@ final class CubeSceneController {
         // A dark halo underneath, so the arrow reads on white and yellow stickers as
         // clearly as it does on the dark ones.
         container.addChildNode(arrow(move: move, radius: radius, thickness: thickness,
-                                     inflate: thickness * 0.20,
+                                     inflate: thickness * Head.halo,
                                      color: NSColor(calibratedWhite: 0.05, alpha: 1),
                                      depth: -0.02))
         container.addChildNode(arrow(move: move, radius: radius, thickness: thickness,
                                      inflate: 0, color: Palette.accentColor, depth: 0))
+        return container
+    }
 
-        cubeRoot.addChildNode(container)
-        arrowNode = container
+    /// A straight arrow lying along the turning layer's row on a neighbouring face - for
+    /// a back, left or bottom turn, whose own face is out of sight from the front. For B,
+    /// that is the back row of the top face sliding left and the back column of the right
+    /// face rising: exactly what you see happen with the cube in your hands.
+    private func edgeArrow(for move: Move, on neighbour: Face) -> SCNNode {
+        let half = Double(size) * Double(spacing) / 2
+        let thickness = half * 0.18
+        let length = half * 1.5
+
+        let a = neighbour.outwardNormal
+        let normal = SIMD3<Float>(Float(a.x), Float(a.y), Float(a.z))
+        let d = CubeSceneController.edgeDirection(for: move, on: neighbour)
+        let along = SIMD3<Float>(Float(d.x), Float(d.y), Float(d.z))
+        let container = SCNNode()
+        // Local +X runs the way the stickers go, local +Z is out of the neighbour face.
+        container.simdOrientation = simd_quatf(simd_float3x3(columns: (along, simd_cross(normal, along), normal)))
+        let n = move.face.outwardNormal
+        let layer = Double(size - 1) / 2 * Double(spacing)
+        let standoff = half + 0.12
+        container.position = SCNVector3(Double(a.x) * standoff + Double(n.x) * layer,
+                                        Double(a.y) * standoff + Double(n.y) * layer,
+                                        Double(a.z) * standoff + Double(n.z) * layer)
+
+        container.addChildNode(straightArrow(length: length, thickness: thickness,
+                                             doubleHeaded: move.isHalfTurn,
+                                             inflate: thickness * Head.halo,
+                                             color: NSColor(calibratedWhite: 0.05, alpha: 1),
+                                             depth: -0.02))
+        container.addChildNode(straightArrow(length: length, thickness: thickness,
+                                             doubleHeaded: move.isHalfTurn,
+                                             inflate: 0, color: Palette.accentColor, depth: 0))
+        return container
+    }
+
+    /// A flat straight arrow along local +X, centred on the origin, tip at +length/2.
+    private func straightArrow(length: Double, thickness: Double, doubleHeaded: Bool,
+                               inflate: Double, color: NSColor, depth: Double) -> SCNNode {
+        let headLength = thickness * Head.length + inflate * 2.6
+        let headHalf = thickness * Head.halfWidth + inflate * 1.3
+        let tipX = length / 2 + inflate
+        let tailX = -length / 2 - inflate
+        let bandEnd = length / 2 - thickness * Head.length
+        let bandStart = doubleHeaded ? -bandEnd : tailX
+        let halfWidth = thickness / 2 + inflate
+
+        func shape(_ path: NSBezierPath) -> SCNNode {
+            let shape = SCNShape(path: path, extrusionDepth: 0.05)
+            shape.materials = [CubeSceneController.arrowMaterial(color)]
+            let node = SCNNode(geometry: shape)
+            node.position = SCNVector3(0, 0, depth)
+            return node
+        }
+        func head(tip: Double, direction: Double) -> SCNNode {
+            let base = tip - direction * headLength
+            let path = NSBezierPath()
+            path.move(to: CGPoint(x: tip, y: 0))
+            path.line(to: CGPoint(x: base, y: headHalf))
+            path.line(to: CGPoint(x: base, y: -headHalf))
+            path.close()
+            return shape(path)
+        }
+
+        let node = SCNNode()
+        node.addChildNode(shape(NSBezierPath(rect: CGRect(x: bandStart, y: -halfWidth,
+                                                          width: bandEnd - bandStart,
+                                                          height: 2 * halfWidth))))
+        node.addChildNode(head(tip: tipX, direction: 1))
+        if doubleHeaded { node.addChildNode(head(tip: -tipX, direction: -1)) }
+        return node
     }
 
     func hideArrow() {
@@ -341,6 +474,9 @@ final class CubeSceneController {
     enum Head {
         static let length = 2.1
         static let halfWidth = 0.95
+        /// Width of the dark outline round every arrow. Thick enough that the yellow arrow
+        /// still stands out against the yellow top face.
+        static let halo = 0.34
     }
 
     /// One curved arrow: a band swept along an arc, with a head on the leading end (both

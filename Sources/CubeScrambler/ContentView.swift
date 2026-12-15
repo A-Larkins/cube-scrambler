@@ -60,7 +60,6 @@ struct ContentView: View {
             ZStack {
                 CubeSceneView(session: session, store: store)
                 if session.isPreparing { preparing }
-                viewpointNote
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             MoveInstructionView(move: session.upcomingMove,
@@ -71,39 +70,6 @@ struct ContentView: View {
                 .padding(.horizontal, 18)
             transport
                 .padding(.vertical, 14)
-        }
-    }
-
-    /// The camera swings round to show the back or bottom when that's what turns next, and
-    /// the cube on screen then no longer matches the one in your hands. Say so.
-    @ViewBuilder private var viewpointNote: some View {
-        if !store.lockOrientation, !session.isPreparing, let move = session.upcomingMove,
-           move.face == .B || move.face == .D {
-            let color = store.hold.color(of: move.face).name
-            let front = store.hold.color(of: .F).name
-            // Clockwise for the back or the bottom means as seen looking at that side, which
-            // is what the camera now shows - but it's backwards from where you're standing.
-            // Give the direction again in terms of your hands.
-            let rotation = move.instruction.rotation.map { "\($0) from behind, so " } ?? ""
-            let backDirection = move.instruction.direction.map {
-                "\(rotation)its top edge moves to YOUR \($0.lowercased())"
-            } ?? "turn it twice"
-            let bottomDirection = move.instruction.direction.map {
-                ": \(move.instruction.rotation!) from below, so the front row slides to YOUR "
-                    + $0.lowercased()
-            } ?? " twice"
-            Text(move.face == .B
-                 ? "Seen from behind. Keep \(front) facing you: "
-                    + "on the \(color) back layer, \(backDirection)."
-                 : "Seen from below. Keep \(front) facing you and turn the \(color) bottom layer"
-                    + bottomDirection + ".")
-                .multilineTextAlignment(.center)
-                .font(.system(size: 13, weight: .medium, design: .rounded))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(.regularMaterial, in: Capsule())
-                .frame(maxHeight: .infinity, alignment: .top)
-                .padding(.top, 12)
         }
     }
 
@@ -144,13 +110,6 @@ struct ContentView: View {
             .pickerStyle(.menu)
             .fixedSize()
             .help("How you hold the cube before you start. The colours on screen follow it.")
-
-            Toggle(isOn: $store.lockOrientation) {
-                Label("Lock view", systemImage: store.lockOrientation ? "lock" : "lock.open")
-            }
-            .toggleStyle(.button)
-            .help("Lock view: keep the camera still so the cube on screen matches the one in your hands. "
-                  + "With it off, the view swings round to whichever face is turning.")
 
             Button {
                 Task { await session.newScramble() }

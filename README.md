@@ -31,11 +31,14 @@ arrowhead lands where the words say the stickers are going.
 
 **The turning layer lights up and everything else dims**, so you can't grab the wrong one.
 
-**The view swings round** to whichever face is turning, ending off-axis rather than
-dead-on so the depth cues that make a rotation readable survive. When that means looking
-from behind, a note says so, since left and right swap on screen. If you'd rather the cube
-on screen kept matching the cube in your hands, **Lock view** in the toolbar holds the
-camera still and lets the arrow do the work on its own.
+**The cube on screen is held the way you hold yours** - front face toward you, top up,
+right on the right - and it stays that way. The camera never swings round to the back or
+underneath, so left and right never swap on you. Front, top and right turns get the curved
+arrow on their own face. Back, left and bottom turns can't be seen from the front, so their
+arrows run along the edge of the turning layer on the faces you *can* see: for `B`, the
+back row of the top slides left and the back column of the right side rises, exactly what
+you watch happen on the cube in your hands. Drag to look around; the next turn brings the
+view back to the front.
 
 **Click any move** in the scramble to see it: the cube jumps to the position just before
 that turn, with its arrow on the cube and its instruction below. Click it again to make it.

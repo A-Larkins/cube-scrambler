@@ -61,7 +61,6 @@ final class ScrambleSession: ObservableObject {
     private let store: Store
     /// Called when a turn should be animated. The scene sets these up.
     var animate: ((Move, Bool) -> Void)?
-    var resetCamera: (() -> Void)?
 
     init(store: Store) {
         self.store = store
@@ -174,7 +173,7 @@ final class ScrambleSession: ObservableObject {
 
     /// A beat between turns while auto-playing, so the finished position is readable
     /// before the next arrow appears.
-    static let autoPlayPause: TimeInterval = 0.3
+    static let autoPlayPause: TimeInterval = 0.6
 
     /// Called by the scene when a turn has finished animating.
     func animationFinished(forward: Bool) {

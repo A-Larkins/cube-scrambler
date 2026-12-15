@@ -23,7 +23,6 @@ final class Store: ObservableObject {
 
     @Published var history: [ScrambleRecord] = []
     @Published var puzzle: PuzzleKind = .three { didSet { saveSettings() } }
-    @Published var lockOrientation: Bool = false { didSet { saveSettings() } }
     @Published var hold: Hold = .standard { didSet { saveSettings() } }
 
     static let historyLimit = 50
@@ -88,12 +87,11 @@ final class Store: ObservableObject {
               let raw = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         else { return }
         if let value = (raw["puzzle"] as? String).flatMap(PuzzleKind.init(rawValue:)) { puzzle = value }
-        if let value = raw["lockOrientation"] as? Bool { lockOrientation = value }
         if let value = (raw["hold"] as? String).flatMap(Hold.init(rawValue:)) { hold = value }
     }
 
     private func saveSettings() {
-        write(["puzzle": puzzle.rawValue, "lockOrientation": lockOrientation, "hold": hold.rawValue],
+        write(["puzzle": puzzle.rawValue, "hold": hold.rawValue],
               to: settingsURL)
     }
 
