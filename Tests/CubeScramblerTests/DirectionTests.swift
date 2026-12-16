@@ -273,4 +273,45 @@ final class ArrowDirectionTests: XCTestCase {
             XCTAssertGreaterThan(dot, 0.99, "\(move.notation) arc is not centred on its probe")
         }
     }
+
+    /// B\u{2032} is counterclockwise looking at the back, which from the front looks
+    /// clockwise - the app has to say so, or it reads as a bug. Pinned with pure geometry:
+    /// B\u{2032} carries the top layer's back row onto the right side.
+    func testBackPrimeIsCounterclockwiseAndSaysItLooksClockwiseFromTheFront() {
+        let bPrime = Move.parse("B'")[0]
+        let after = Facelets.from(cube: CubieCube.solved.applying([bPrime]))
+        for row in 0..<3 {
+            XCTAssertEqual(after.color(face: .R, row: row, col: 2), .U, "B' should send U's back row to R")
+        }
+        let instruction = bPrime.instruction
+        XCTAssertEqual(instruction.sentence, "BACK layer counterclockwise")
+        let note = try! XCTUnwrap(instruction.reversalNote)
+        XCTAssertTrue(note.contains("From the front it looks clockwise"), note)
+
+        XCTAssertTrue(Move.parse("B")[0].instruction.reversalNote!.contains("looks counterclockwise"))
+        for move in Move.all {
+            let hidden = [Face.B, .L, .D].contains(move.face)
+            XCTAssertEqual(move.instruction.reversalNote != nil, hidden && !move.isHalfTurn, move.notation)
+        }
+    }
+
+    /// The face tile's loop must go round the way it claims: counterclockwise for a prime,
+    /// clockwise for a plain turn, as drawn on screen (y down).
+    func testFaceTileArrowGoesTheRightWayRound() {
+        func screenTurn(_ quarterTurns: Int) -> Double {
+            let p = TurnArrowIcon.arcPoints(quarterTurns: quarterTurns,
+                                            centre: CGPoint(x: 50, y: 50), radius: 40)
+            // Sum of cross products of successive steps around the centre, with y flipped
+            // back to up: positive is counterclockwise as you look at the screen.
+            var total = 0.0
+            for (a, b) in zip(p, p.dropFirst()) {
+                let ax = Double(a.x) - 50, ay = 50 - Double(a.y)
+                let bx = Double(b.x) - 50, by = 50 - Double(b.y)
+                total += ax * by - ay * bx
+            }
+            return total
+        }
+        XCTAssertGreaterThan(screenTurn(-1), 0, "prime arrow should run counterclockwise")
+        XCTAssertLessThan(screenTurn(1), 0, "plain arrow should run clockwise")
+    }
 }

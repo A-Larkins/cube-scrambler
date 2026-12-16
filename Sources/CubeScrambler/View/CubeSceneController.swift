@@ -22,6 +22,9 @@ final class CubeSceneController {
     private let pitchNode = SCNNode()
     private let cameraNode = SCNNode()
     private var arrowNode: SCNNode?
+    /// The turn the arrow on show belongs to, so showing it again leaves it alone rather
+    /// than tearing it down and fading the same arrow back in.
+    private var arrowMove: Move?
 
     /// Every drawn cubie, with the lattice position it occupies.
     private var cubies: [(node: SCNNode, cx: Int, cy: Int, cz: Int)] = []
@@ -54,6 +57,9 @@ final class CubeSceneController {
         /// Lighter than during the turn, so the rest of the cube stays readable.
         static let previewDim: CGFloat = 0.55
         static let turnDim: CGFloat = 0.30
+        /// How long the dimming and the arrow take to come and go. Everything that
+        /// appears or changes brightness eases in over this rather than snapping.
+        static let fade: TimeInterval = 0.25
     }
 
     init() {
@@ -219,7 +225,7 @@ final class CubeSceneController {
                  completion: @escaping () -> Void) {
         let effective = forward ? move : move.inverse
         let swung = resetCamera()
-        highlight(layer: move.face, on: true)
+        highlight(layer: move.face, dim: Defaults.turnDim)
         showArrow(for: effective)
 
         let lead = (swung ? Defaults.swingDuration : 0) + Defaults.arrowHold / speed
@@ -233,16 +239,13 @@ final class CubeSceneController {
     /// the camera back in front if it was dragged away. Nil clears all of that. This is
     /// what a click on a move in the scramble lands on.
     func showPreview(of move: Move?) {
-        cubies.forEach { cubie in
-            cubie.node.geometry?.materials.forEach { $0.multiply.contents = NSColor.white }
-        }
         resetCamera()
-        guard let move else {
-            hideArrow()
-            return
+        highlight(layer: move?.face, dim: Defaults.previewDim)
+        if let move {
+            showArrow(for: move)
+        } else {
+            hideArrow(fading: true)
         }
-        highlight(layer: move.face, on: true, dim: Defaults.previewDim)
-        showArrow(for: move)
     }
 
     private func runTurn(move: Move,
@@ -267,6 +270,11 @@ final class CubeSceneController {
                                         duration: duration)
         rotation.timingMode = .easeInEaseOut
 
+        // The arrow has done its job once the layer starts moving. Leaving it up means
+        // the turning cubies sweep straight through it and it then vanishes in one frame,
+        // so it fades out over the opening of the turn instead.
+        arrowNode?.runAction(.fadeOut(duration: min(Defaults.fade, duration / 3)))
+
         pivot.runAction(rotation) { [weak self] in
             Task { @MainActor in
                 guard let self else { return }
@@ -278,8 +286,10 @@ final class CubeSceneController {
                 }
                 pivot.removeFromParentNode()
                 self.update(facelets: facelets)
-                self.highlight(layer: move.face, on: false)
                 self.hideArrow()
+                // The dimming is left as it is: finishing the turn moves the session on,
+                // and the preview of the next turn fades straight from here to its own
+                // layer. Undimming first would flash the whole cube bright in between.
                 completion()
             }
         }
@@ -292,17 +302,26 @@ final class CubeSceneController {
                           (Double(cz) - offset) * Double(spacing))
     }
 
-    /// Dims everything that is not turning, so you cannot grab the wrong layer.
+    /// Dims everything that is not turning, so you cannot grab the wrong layer. Nil
+    /// lights the whole cube. The change fades rather than snapping, which is most of
+    /// what made stepping through a scramble feel jumpy.
     ///
     /// Undimming multiplies by white rather than clearing `contents`: the property is
     /// typed `Any?`, so assigning an `NSColor?` that happens to be nil stores the wrapped
     /// optional instead of removing the shade, and the cube stays dark for good.
-    private func highlight(layer face: Face, on: Bool, dim: CGFloat = Defaults.turnDim) {
+    private func highlight(layer face: Face?, dim: CGFloat) {
+        let dimmed = NSColor(white: dim, alpha: 1)
+        SCNTransaction.begin()
+        SCNTransaction.animationDuration = Defaults.fade
+        SCNTransaction.animationTimingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
         for cubie in cubies {
-            let moving = Facelets.carries(face, cx: cubie.cx, cy: cubie.cy, cz: cubie.cz, size: size)
-            let shade = (on && !moving) ? NSColor(white: dim, alpha: 1) : NSColor.white
+            let lit = face.map {
+                Facelets.carries($0, cx: cubie.cx, cy: cubie.cy, cz: cubie.cz, size: size)
+            } ?? true
+            let shade = lit ? NSColor.white : dimmed
             cubie.node.geometry?.materials.forEach { $0.multiply.contents = shade }
         }
+        SCNTransaction.commit()
     }
 
     // MARK: - The direction arrow
@@ -356,7 +375,16 @@ final class CubeSceneController {
     /// alone cannot give you. Always drawn for the front-on view, because that is the
     /// only view there is.
     func showArrow(for move: Move) {
-        hideArrow()
+        if let shown = arrowNode, arrowMove == move {
+            // Already up (the preview put it there): keep it, and if it had started to
+            // fade, bring it back.
+            if shown.opacity < 1 {
+                shown.removeAllActions()
+                shown.runAction(.fadeIn(duration: Defaults.fade))
+            }
+            return
+        }
+        hideArrow(fading: true)
         let container = SCNNode()
         switch CubeSceneController.arrowPlacement(for: move) {
         case .onFace:
@@ -364,8 +392,11 @@ final class CubeSceneController {
         case .alongEdges(let faces):
             for face in faces { container.addChildNode(edgeArrow(for: move, on: face)) }
         }
+        container.opacity = 0
         cubeRoot.addChildNode(container)
+        container.runAction(.fadeIn(duration: Defaults.fade))
         arrowNode = container
+        arrowMove = move
     }
 
     /// A curved arrow lying on the face that is about to turn.
@@ -466,9 +497,13 @@ final class CubeSceneController {
         return node
     }
 
-    func hideArrow() {
-        arrowNode?.removeFromParentNode()
-        arrowNode = nil
+    /// Takes the arrow away - at once, or fading out when another one is replacing it.
+    func hideArrow(fading: Bool = false) {
+        defer { arrowNode = nil; arrowMove = nil }
+        guard let node = arrowNode else { return }
+        guard fading else { node.removeFromParentNode(); return }
+        node.removeAllActions()
+        node.runAction(.sequence([.fadeOut(duration: Defaults.fade), .removeFromParentNode()]))
     }
 
     /// Arrowhead proportions, as multiples of the band's thickness. Longer than it is wide,

@@ -18,7 +18,8 @@ shown alone. Every instruction follows standard notation word for word - a lette
 it looking straight at the side being turned - so `L'` reads *"LEFT side counterclockwise"*.
 Underneath, a second line says what that looks like from where you stand: *"Counterclockwise
 looking straight at the left side: the front of that side rolls up and over the top, away
-from you"*, plus the colour of the centre you're looking for.
+from you"*. Beside it, a tile in the colour of that side's centre shows the turn as if you
+were looking straight at it - a bold clockwise or counterclockwise loop.
 
 **Your hold.** Pick how you hold the cube before you start - blue facing you with white
 on the bottom (the default), or the WCA's green front, white up - and the colours on
@@ -37,8 +38,14 @@ underneath, so left and right never swap on you. Front, top and right turns get 
 arrow on their own face. Back, left and bottom turns can't be seen from the front, so their
 arrows run along the edge of the turning layer on the faces you *can* see: for `B`, the
 back row of the top slides left and the back column of the right side rises, exactly what
-you watch happen on the cube in your hands. Drag to look around; the next turn brings the
-view back to the front.
+you watch happen on the cube in your hands. Seen from the front, those turns run the
+opposite way to their name - `B'` is counterclockwise looking at the back, so from the front
+it looks clockwise - and the instruction says so in as many words rather than leaving it to
+look like a mistake. Drag to look around; the next turn brings the view back to the front.
+
+**Smooth stepping.** The dimming and the arrow fade in and out instead of snapping, the
+arrow clears as the layer starts to turn, and the instruction panel keeps one height so the
+cube never jumps as you step.
 
 **Click any move** in the scramble to see it: the cube jumps to the position just before
 that turn, with its arrow on the cube and its instruction below. Click it again to make it.

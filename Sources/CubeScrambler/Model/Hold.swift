@@ -54,6 +54,11 @@ enum Hold: String, CaseIterable, Sendable {
         }
     }
 
+    /// The same, short enough to sit beside the centre colour on the first move.
+    var reminder: String {
+        "Start solved: \(color(of: .F).name) facing you, \(color(of: .U).name) on top."
+    }
+
     /// One line telling you how to pick the cube up.
     var instruction: String {
         "Hold it with \(color(of: .F).name) facing you and \(color(of: .U).name) on top "

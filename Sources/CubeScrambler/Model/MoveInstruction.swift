@@ -53,6 +53,27 @@ struct MoveInstruction {
         }
     }
 
+    /// Back, left and bottom turn on a side that faces away from you, so from where you
+    /// stand you see them from the wrong side - and from the wrong side every turn runs
+    /// the opposite way. B\u{2032} is counterclockwise looking at the back, which from the
+    /// front looks clockwise. That is correct, but it reads like a bug unless it is said.
+    var isSeenFromBehind: Bool { [.B, .L, .D].contains(move.face) }
+
+    /// Spells out the reversal for a hidden side, nil for a side you look at directly or
+    /// for a half turn (which looks the same from either side).
+    var reversalNote: String? {
+        guard isSeenFromBehind, let rotation else { return nil }
+        let looks = rotation == "clockwise" ? "counterclockwise \u{21BA}" : "clockwise \u{21BB}"
+        let from: String
+        switch move.face {
+        case .B: from = "the front"
+        case .L: from = "the right"
+        default: from = "above"
+        }
+        return "From \(from) it looks \(looks) \u{2014} that\u{2019}s correct, "
+            + "you\u{2019}re seeing it from the other side."
+    }
+
     /// The short imperative, e.g. "RIGHT side clockwise" or "TOP layer counterclockwise".
     var sentence: String {
         guard let rotation else {
